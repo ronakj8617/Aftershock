@@ -63,6 +63,9 @@ UBSan preset is the reliable local choice on macOS.
 ## Run
 
 ```sh
+# List the registered scenarios
+./build/release/aftershock-cli list
+
 # Reproduce the canonical cancellation/completion race
 ./build/release/aftershock-cli run cancel-race --seed 1 --trace
 

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "aftershock/concurrency.hpp"
+#include "aftershock/registry.hpp"
 #include "aftershock/report.hpp"
 #include "aftershock/scenarios.hpp"
 
@@ -15,6 +16,7 @@ using aftershock::RunResult;
 void usage() {
   std::cout << "Aftershock - adversarial async I/O testing framework\n\n"
                "Usage:\n"
+               "  aftershock-cli list\n"
                "  aftershock-cli run <scenario> [--seed N] [--adversarial] [--trace] [--save-trace FILE]\n"
                "  aftershock-cli replay <scenario> --seed N [--adversarial] [--trace] [--save-trace FILE]\n"
                "  aftershock-cli report <scenario> --seed N\n"
@@ -22,32 +24,16 @@ void usage() {
                "  aftershock-cli races [--seeds N] [--threads N]\n"
                "  aftershock-cli minimize [--seeds N] [--threads N]\n"
                "  aftershock-cli por [--threads N]\n\n"
-               "Scenarios:\n"
-               "  cancel-race         cancellation/completion race (expected to fail)\n"
-               "  completion-first    cancellation loses the race (expected to pass)\n"
-               "  premature-release   buffer released while in flight (expected to fail)\n"
-               "  leak-and-stall      shutdown with a stalled op and leaked buffer\n"
-               "  fault-injection     burst load with delays, failures and shutdown\n";
+               "Run 'aftershock-cli list' to see the registered scenarios.\n";
 }
 
 RunResult run_by_name(const std::string& name, std::uint64_t seed, bool adversarial) {
-  if (name == "cancel-race") {
-    return aftershock::run_cancel_race(seed, adversarial);
+  const aftershock::ScenarioInfo* info = aftershock::default_scenarios().find(name);
+  if (info == nullptr) {
+    std::cerr << "unknown scenario: " << name << "\n";
+    std::exit(2);
   }
-  if (name == "completion-first") {
-    return aftershock::run_completion_first(seed);
-  }
-  if (name == "premature-release") {
-    return aftershock::run_premature_release(seed);
-  }
-  if (name == "leak-and-stall") {
-    return aftershock::run_leak_and_stall(seed);
-  }
-  if (name == "fault-injection") {
-    return aftershock::run_fault_injection(seed);
-  }
-  std::cerr << "unknown scenario: " << name << "\n";
-  std::exit(2);
+  return info->run(seed, adversarial);
 }
 
 struct Options {
@@ -109,6 +95,19 @@ int main(int argc, char** argv) {
 
   if (opts.command.empty() || opts.command == "help" || opts.command == "--help") {
     usage();
+    return 0;
+  }
+
+  if (opts.command == "list") {
+    const aftershock::ScenarioRegistry& registry = aftershock::default_scenarios();
+    for (const std::string& name : registry.names()) {
+      const aftershock::ScenarioInfo* info = registry.find(name);
+      std::cout << "  " << name;
+      if (info != nullptr) {
+        std::cout << "  " << info->description;
+      }
+      std::cout << "\n";
+    }
     return 0;
   }
 

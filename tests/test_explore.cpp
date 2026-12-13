@@ -1,3 +1,4 @@
+#include "aftershock/registry.hpp"
 #include "aftershock/report.hpp"
 #include "aftershock/scenarios.hpp"
 #include <gtest/gtest.h>
@@ -33,4 +34,19 @@ TEST(FailureReport, ContainsSeedAndInvariants) {
   EXPECT_NE(text.find("seed 1"), std::string::npos);
   EXPECT_NE(text.find("DoubleCompletion"), std::string::npos);
   EXPECT_NE(text.find("relevant events"), std::string::npos);
+}
+
+TEST(Registry, ListsBuiltinScenarios) {
+  const ScenarioRegistry& registry = default_scenarios();
+  EXPECT_NE(registry.find("cancel-race"), nullptr);
+  EXPECT_NE(registry.find("fault-injection"), nullptr);
+  EXPECT_EQ(registry.find("does-not-exist"), nullptr);
+  EXPECT_GE(registry.names().size(), 5u);
+}
+
+TEST(Registry, RegisteredScenarioRuns) {
+  const ScenarioInfo* info = default_scenarios().find("cancel-race");
+  ASSERT_NE(info, nullptr);
+  const RunResult result = info->run(1, false);
+  EXPECT_TRUE(result.failed());
 }
