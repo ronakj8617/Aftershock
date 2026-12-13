@@ -7,6 +7,9 @@ compile_commands.json
 .conda/
 .ipynb_checkpoints/
 
+# Local scratch files (not part of the project)
+prompt.txt
+
 # Editor / OS
 .DS_Store
 .vscode/

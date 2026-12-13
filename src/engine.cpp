@@ -29,6 +29,14 @@ BufferId Engine::allocate_buffer() {
 
 OperationId Engine::submit(OpKind kind, BufferId buffer) {
   const OperationId id = next_op_id_++;
+  auto bit = buffers_.find(buffer);
+  if (bit == buffers_.end()) {
+    verifier_.invalid_buffer(scheduler_.now(), id, buffer, "submit against an unknown buffer");
+  } else if (bit->second.state == ResourceState::Released) {
+    verifier_.invalid_buffer(scheduler_.now(), id, buffer, "submit against an already-released buffer");
+  } else {
+    bit->second.owner = id;
+  }
   auto it = ops_.emplace(id, Operation(id, kind, buffer, scheduler_.now())).first;
   Operation& op = it->second;
   op.mark_submitted(scheduler_.now());
@@ -69,6 +77,7 @@ void Engine::release_buffer(BufferId buffer) {
     return;
   }
   rec.state = ResourceState::Released;
+  rec.owner = kInvalidOperationId;
   rec.release_time = scheduler_.now();
   record(EventKind::Release, kInvalidOperationId, buffer, 0, "buffer released");
   for (const auto& [oid, o] : ops_) {
@@ -106,6 +115,7 @@ void Engine::schedule_retire(OperationId op, VirtualTime at) {
 void Engine::on_started(OperationId op) {
   auto it = ops_.find(op);
   if (it == ops_.end()) {
+    verifier_.unknown_operation(scheduler_.now(), op, "start");
     return;
   }
   Operation& o = it->second;
@@ -125,6 +135,7 @@ void Engine::on_started(OperationId op) {
 void Engine::on_completion(OperationId op, CompletionInfo info) {
   auto it = ops_.find(op);
   if (it == ops_.end()) {
+    verifier_.unknown_operation(scheduler_.now(), op, "completion");
     return;
   }
   Operation& o = it->second;
@@ -155,6 +166,7 @@ void Engine::on_completion(OperationId op, CompletionInfo info) {
 void Engine::on_cancel_effective(OperationId op) {
   auto it = ops_.find(op);
   if (it == ops_.end()) {
+    verifier_.unknown_operation(scheduler_.now(), op, "cancel");
     return;
   }
   Operation& o = it->second;

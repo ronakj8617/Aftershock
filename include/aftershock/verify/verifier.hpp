@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "aftershock/core/ids.hpp"
@@ -33,6 +34,8 @@ class Verifier {
   void never_terminal(VirtualTime time, OperationId op, OpState state);
   void use_after_retire(VirtualTime time, OperationId op);
   void cancel_after_terminal(VirtualTime time, OperationId op, OpState state);
+  void unknown_operation(VirtualTime time, OperationId op, std::string_view context);
+  void invalid_buffer(VirtualTime time, OperationId op, BufferId buffer, std::string_view detail);
 
   bool has_violations() const { return !violations_.empty(); }
   std::size_t count() const { return violations_.size(); }

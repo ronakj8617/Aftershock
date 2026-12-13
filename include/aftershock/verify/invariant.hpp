@@ -21,6 +21,8 @@ enum class ViolationKind : std::uint8_t {
   CompletionAccounting,    ///< Completion count does not match submission count.
   UseAfterRetire,          ///< An event referenced an already-retired operation.
   CancelAfterTerminal,     ///< Cancellation requested after a terminal outcome.
+  UnknownOperation,        ///< An event referenced an operation the engine never submitted.
+  InvalidBuffer,           ///< A buffer was used before allocation or after release.
 };
 
 constexpr std::string_view to_string(ViolationKind kind) {
@@ -43,6 +45,10 @@ constexpr std::string_view to_string(ViolationKind kind) {
       return "UseAfterRetire";
     case ViolationKind::CancelAfterTerminal:
       return "CancelAfterTerminal";
+    case ViolationKind::UnknownOperation:
+      return "UnknownOperation";
+    case ViolationKind::InvalidBuffer:
+      return "InvalidBuffer";
   }
   return "Unknown";
 }

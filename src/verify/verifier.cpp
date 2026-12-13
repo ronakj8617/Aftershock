@@ -56,6 +56,17 @@ void Verifier::cancel_after_terminal(VirtualTime time, OperationId op, OpState s
   add(ViolationKind::CancelAfterTerminal, time, op, kInvalidBufferId, std::move(detail));
 }
 
+void Verifier::unknown_operation(VirtualTime time, OperationId op, std::string_view context) {
+  std::string detail = "event referenced an unknown operation during ";
+  detail += context;
+  add(ViolationKind::UnknownOperation, time, op, kInvalidBufferId, std::move(detail));
+}
+
+void Verifier::invalid_buffer(VirtualTime time, OperationId op, BufferId buffer,
+                              std::string_view detail) {
+  add(ViolationKind::InvalidBuffer, time, op, buffer, std::string(detail));
+}
+
 std::string Verifier::report() const {
   std::ostringstream os;
   os << violations_.size() << " violation(s):\n";
