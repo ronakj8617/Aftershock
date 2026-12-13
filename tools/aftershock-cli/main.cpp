@@ -14,8 +14,8 @@ using aftershock::RunResult;
 void usage() {
   std::cout << "Aftershock - adversarial async I/O testing framework\n\n"
                "Usage:\n"
-               "  aftershock-cli run <scenario> [--seed N] [--adversarial] [--trace]\n"
-               "  aftershock-cli replay <scenario> --seed N [--adversarial] [--trace]\n"
+               "  aftershock-cli run <scenario> [--seed N] [--adversarial] [--trace] [--save-trace FILE]\n"
+               "  aftershock-cli replay <scenario> --seed N [--adversarial] [--trace] [--save-trace FILE]\n"
                "  aftershock-cli report <scenario> --seed N\n"
                "  aftershock-cli explore <scenario> [--seeds N] [--adversarial]\n\n"
                "Scenarios:\n"
@@ -49,6 +49,7 @@ RunResult run_by_name(const std::string& name, std::uint64_t seed, bool adversar
 struct Options {
   std::string command;
   std::string scenario;
+  std::string save_trace;
   std::uint64_t seed = 1;
   std::uint64_t seeds = 100;
   bool adversarial = false;
@@ -71,6 +72,8 @@ Options parse(int argc, char** argv) {
       opts.adversarial = true;
     } else if (a == "--trace") {
       opts.trace = true;
+    } else if (a == "--save-trace" && i + 1 < args.size()) {
+      opts.save_trace = args[++i];
     } else if (opts.scenario.empty()) {
       opts.scenario = a;
     }
@@ -110,6 +113,13 @@ int main(int argc, char** argv) {
 
   if (opts.command == "run" || opts.command == "replay") {
     const RunResult result = run_by_name(opts.scenario, opts.seed, opts.adversarial);
+    if (!opts.save_trace.empty()) {
+      if (result.trace.save(opts.save_trace)) {
+        std::cout << "trace written to " << opts.save_trace << "\n";
+      } else {
+        std::cerr << "failed to write trace to " << opts.save_trace << "\n";
+      }
+    }
     return report(result, opts.trace);
   }
 

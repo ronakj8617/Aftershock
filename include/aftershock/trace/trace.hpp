@@ -42,6 +42,18 @@ class Trace {
   /// Render the trace as a newline-delimited textual report.
   std::string dump() const;
 
+  /// Serialize to a tab-separated, machine-readable form.
+  std::string to_tsv() const;
+
+  /// Parse text previously produced by to_tsv().
+  static Trace from_tsv(const std::string& text);
+
+  /// Write the trace to a file. Returns false on failure.
+  bool save(const std::string& path) const;
+
+  /// Read a trace from a file. Returns an empty trace on failure.
+  static Trace load(const std::string& path);
+
  private:
   std::string scenario_;
   std::uint64_t seed_ = 0;

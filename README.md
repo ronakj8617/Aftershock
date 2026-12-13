@@ -70,6 +70,9 @@ UBSan preset is the reliable local choice on macOS.
 # Structured failure report with a minimal causal prefix
 ./build/release/aftershock-cli report cancel-race --seed 1
 
+# Archive a failing trace to a file (tab-separated, reloadable)
+./build/release/aftershock-cli run cancel-race --seed 1 --save-trace race.tsv
+
 # Explore many schedules and report the first failure
 ./build/release/aftershock-cli explore cancel-race --seeds 50 --adversarial
 ```

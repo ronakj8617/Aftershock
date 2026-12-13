@@ -47,6 +47,38 @@ constexpr std::string_view to_string(EventKind kind) {
   return "Unknown";
 }
 
+/// Inverse of to_string(EventKind); unknown names map to EventKind::Custom.
+constexpr EventKind event_kind_from_string(std::string_view name) {
+  if (name == "Submit") {
+    return EventKind::Submit;
+  }
+  if (name == "Start") {
+    return EventKind::Start;
+  }
+  if (name == "Completion") {
+    return EventKind::Completion;
+  }
+  if (name == "CancelRequest") {
+    return EventKind::CancelRequest;
+  }
+  if (name == "CancelTakeEffect") {
+    return EventKind::CancelTakeEffect;
+  }
+  if (name == "Retire") {
+    return EventKind::Retire;
+  }
+  if (name == "Alloc") {
+    return EventKind::Alloc;
+  }
+  if (name == "Release") {
+    return EventKind::Release;
+  }
+  if (name == "Shutdown") {
+    return EventKind::Shutdown;
+  }
+  return EventKind::Custom;
+}
+
 /// A scheduled event. Ordering is by (time, seq); `seq` is assigned by the
 /// scheduler on insertion and guarantees a total order for equal timestamps.
 struct Event {
