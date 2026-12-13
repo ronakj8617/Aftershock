@@ -50,7 +50,12 @@ afterthought.
 - The `io_uring` backend is a validated skeleton: it wires up submission,
   cancellation and completion delivery, but a production integration must supply
   real descriptors and buffers.
-- Minimal failing-test-case generation currently reports the causal prefix of
-  the trace; full delta-debugging over the schedule is future work.
-- The simulator models a single logical thread of control plus a backend; it
-  does not yet explore arbitrary multi-threaded interleavings.
+- Minimal failing-test-case generation delta-debugs a failing *schedule* down to
+  a minimal decision prefix; it does not yet minimise across arbitrary program
+  inputs.
+- The interleaving model is **cooperative**, not preemptive: threads suspend only
+  at explicit scheduling points (`co_await YieldAwaiter`). It explores
+  interleavings of those points, not arbitrary instruction-level interleavings of
+  machine code.
+- Interleaving exploration does not yet apply partial-order reduction, so it
+  enumerates more equivalent schedules than necessary.

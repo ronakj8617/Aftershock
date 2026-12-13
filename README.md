@@ -33,6 +33,8 @@ and kernel semantics diverge.
   operations and completion-accounting mismatches.
 - Structured traces and reproducible failure reports keyed by seed.
 - A seed explorer that finds the first failing schedule.
+- Systematic **multi-threaded interleaving exploration** (C++20 coroutines) with
+  delta-debugging to a minimal reproducing schedule.
 - A native Linux `io_uring` backend (built when `liburing` is present).
 
 ## Build
@@ -75,6 +77,25 @@ UBSan preset is the reliable local choice on macOS.
 
 # Explore many schedules and report the first failure
 ./build/release/aftershock-cli explore cancel-race --seeds 50 --adversarial
+
+# Systematically explore thread interleavings for a lost-update race
+./build/release/aftershock-cli races --seeds 30 --threads 2
+
+# Delta-debug a failing interleaving down to a minimal reproduction
+./build/release/aftershock-cli minimize --seeds 30 --threads 2
+```
+
+The interleaving explorer finds the classic lost-update race deterministically:
+```
+$ aftershock-cli races --seeds 30 --threads 2
+explored 30 interleavings of 2 threads; 23 lost an update
+first failing seed: 1 (final=1 expected=2)
+
+$ aftershock-cli minimize --seeds 30 --threads 2
+full schedule (6 steps): 1 1 0 1 0 0
+minimal decision prefix (1): 1
+effective schedule (6 steps): 1 0 0 0 1 1
+replay final=1 expected=2 (race reproduced)
 ```
 
 Example output for the race:
@@ -90,6 +111,8 @@ Example output for the race:
 
 ## Documentation
 
+- [`docs/writeup.md`](docs/writeup.md) — the technical narrative: why async I/O
+  failures are hard to reproduce and how Aftershock makes them deterministic.
 - [`docs/design.md`](docs/design.md) — architecture and components.
 - [`docs/state-machine.md`](docs/state-machine.md) — the operation lifecycle.
 - [`docs/invariants.md`](docs/invariants.md) — the correctness invariants.
