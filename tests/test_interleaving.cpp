@@ -46,3 +46,23 @@ TEST(Interleaving, MinimizesFailingSchedule) {
   // The minimized schedule must still reproduce the race.
   EXPECT_TRUE(run_lost_update_schedule(minimal, 2).race_found());
 }
+
+TEST(Por, FindsLostUpdateSystematically) {
+  const PorStats stats = explore_lost_update_systematic(2);
+  EXPECT_GT(stats.violations, 0u);
+}
+
+TEST(Por, MemoizationReducesExploration) {
+  const PorStats full = explore_lost_update_systematic(2, /*memoize=*/false);
+  const PorStats reduced = explore_lost_update_systematic(2, /*memoize=*/true);
+  EXPECT_LT(reduced.states_unique, full.states_unique);
+  EXPECT_GT(reduced.pruned_states, 0u);
+  EXPECT_GT(reduced.violations, 0u);  // memoisation does not hide the race
+}
+
+TEST(Por, IsDeterministic) {
+  const PorStats a = explore_lost_update_systematic(3);
+  const PorStats b = explore_lost_update_systematic(3);
+  EXPECT_EQ(a.states_unique, b.states_unique);
+  EXPECT_EQ(a.violations, b.violations);
+}

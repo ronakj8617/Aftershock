@@ -20,7 +20,8 @@ void usage() {
                "  aftershock-cli report <scenario> --seed N\n"
                "  aftershock-cli explore <scenario> [--seeds N] [--adversarial]\n"
                "  aftershock-cli races [--seeds N] [--threads N]\n"
-               "  aftershock-cli minimize [--seeds N] [--threads N]\n\n"
+               "  aftershock-cli minimize [--seeds N] [--threads N]\n"
+               "  aftershock-cli por [--threads N]\n\n"
                "Scenarios:\n"
                "  cancel-race         cancellation/completion race (expected to fail)\n"
                "  completion-first    cancellation loses the race (expected to pass)\n"
@@ -201,6 +202,20 @@ int main(int argc, char** argv) {
     std::cout << "replay final=" << replay.final_value << " expected=" << replay.expected
               << (replay.race_found() ? " (race reproduced)\n" : " (no race)\n");
     return replay.race_found() ? 1 : 0;
+  }
+
+  if (opts.command == "por") {
+    const aftershock::PorStats full =
+        aftershock::explore_lost_update_systematic(opts.threads, /*memoize=*/false);
+    const aftershock::PorStats reduced =
+        aftershock::explore_lost_update_systematic(opts.threads, /*memoize=*/true);
+    std::cout << "threads=" << opts.threads << "\n";
+    std::cout << "all interleavings: states=" << full.states_unique
+              << " executions=" << full.executions << " violations=" << full.violations << "\n";
+    std::cout << "state-memoised:    states=" << reduced.states_unique
+              << " executions=" << reduced.executions << " violations=" << reduced.violations
+              << " pruned=" << reduced.pruned_states << "\n";
+    return reduced.violations > 0 ? 1 : 0;
   }
 
   std::cerr << "unknown command: " << opts.command << "\n";

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "aftershock/sim/interleaving.hpp"
+#include "aftershock/sim/por.hpp"
 
 namespace aftershock {
 
@@ -159,6 +160,31 @@ inline RaceExploration explore_lost_update(std::uint64_t seed_begin, std::uint64
     }
   }
   return report;
+}
+
+/// The lost-update workload expressed as an explicit action program, for the
+/// systematic (state-memoised) explorer. Each thread reads the shared counter,
+/// increments a local register, then writes it back.
+inline Program lost_update_program(int thread_index) {
+  const std::size_t self = static_cast<std::size_t>(thread_index);
+  Program program;
+  program.push_back(Action{{0}, {}, [self](ProgramState& s) { s.local[self] = s.memory[0]; }});
+  program.push_back(Action{{}, {}, [self](ProgramState& s) { s.local[self] += 1; }});
+  program.push_back(Action{{}, {0}, [self](ProgramState& s) { s.memory[0] = s.local[self]; }});
+  return program;
+}
+
+/// Systematically explore every reachable state of the lost-update workload.
+/// With memoisation enabled the search prunes equivalent schedules; disabling it
+/// enumerates every interleaving, which makes the reduction measurable.
+inline PorStats explore_lost_update_systematic(int threads = 2, bool memoize = true) {
+  std::vector<Program> programs;
+  for (int i = 0; i < threads; ++i) {
+    programs.push_back(lost_update_program(i));
+  }
+  PorExplorer explorer(std::move(programs), 1,
+                       [threads](const ProgramState& s) { return s.memory[0] != threads; });
+  return explorer.explore(memoize);
 }
 
 }  // namespace aftershock
