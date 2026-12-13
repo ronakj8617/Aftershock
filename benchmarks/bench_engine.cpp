@@ -50,4 +50,16 @@ static void BM_SchedulerThroughputReserved(benchmark::State& state) {
 }
 BENCHMARK(BM_SchedulerThroughputReserved)->Arg(1000)->Arg(10000)->Arg(100000);
 
+// End-to-end throughput of many independent operations, each released after
+// completion. Exercises the per-buffer bookkeeping at scale.
+static void BM_ManyOps(benchmark::State& state) {
+  const auto count = static_cast<int>(state.range(0));
+  for (auto _ : state) {
+    const RunResult result = run_many_ops(1, count);
+    benchmark::DoNotOptimize(result.verifier.count());
+  }
+  state.SetItemsProcessed(state.iterations() * static_cast<std::int64_t>(count));
+}
+BENCHMARK(BM_ManyOps)->Arg(100)->Arg(1000)->Arg(10000);
+
 BENCHMARK_MAIN();

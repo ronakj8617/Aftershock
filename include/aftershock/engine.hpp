@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "aftershock/backend/backend.hpp"
 #include "aftershock/core/operation.hpp"
@@ -84,6 +85,7 @@ class Engine final : public CompletionSink {
   Verifier verifier_;
   std::map<OperationId, Operation> ops_;
   std::map<BufferId, BufferRecord> buffers_;
+  std::map<BufferId, std::vector<OperationId>> ops_by_buffer_;
   OperationId next_op_id_ = 1;
   BufferId next_buffer_id_ = 1;
   EventSeq trace_seq_ = 0;

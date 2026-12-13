@@ -39,6 +39,7 @@ OperationId Engine::submit(OpKind kind, BufferId buffer) {
   }
   auto it = ops_.emplace(id, Operation(id, kind, buffer, scheduler_.now())).first;
   Operation& op = it->second;
+  ops_by_buffer_[buffer].push_back(id);
   op.mark_submitted(scheduler_.now());
   ++submitted_count_;
   record(EventKind::Submit, id, buffer, 0, "submitted");
@@ -80,9 +81,17 @@ void Engine::release_buffer(BufferId buffer) {
   rec.owner = kInvalidOperationId;
   rec.release_time = scheduler_.now();
   record(EventKind::Release, kInvalidOperationId, buffer, 0, "buffer released");
-  for (const auto& [oid, o] : ops_) {
-    if (o.buffer() == buffer && !is_terminal_outcome(o.state()) && !is_retired(o.state())) {
-      verifier_.premature_release(scheduler_.now(), oid, buffer);
+  auto obit = ops_by_buffer_.find(buffer);
+  if (obit != ops_by_buffer_.end()) {
+    for (const OperationId oid : obit->second) {
+      auto oit = ops_.find(oid);
+      if (oit == ops_.end()) {
+        continue;
+      }
+      const Operation& o = oit->second;
+      if (!is_terminal_outcome(o.state()) && !is_retired(o.state())) {
+        verifier_.premature_release(scheduler_.now(), oid, buffer);
+      }
     }
   }
 }

@@ -150,4 +150,21 @@ inline RunResult run_fault_injection(std::uint64_t seed) {
   return detail::finish("fault-injection", seed, engine);
 }
 
+/// Many independent operations, each released after its completion. Exercises
+/// the per-buffer bookkeeping at scale.
+inline RunResult run_many_ops(std::uint64_t seed, int count = 1000) {
+  SimBackendConfig cfg;
+  EngineConfig ec;
+  Engine engine("many-ops", seed, detail::sim_factory(cfg), ec);
+  for (int i = 0; i < count; ++i) {
+    const BufferId buffer = engine.allocate_buffer();
+    engine.submit(OpKind::Read, buffer);
+    engine.release_buffer_at(buffer, 5000);
+  }
+  engine.run();
+  engine.shutdown();
+  engine.run();
+  return detail::finish("many-ops", seed, engine);
+}
+
 }  // namespace aftershock
