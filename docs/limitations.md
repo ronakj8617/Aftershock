@@ -57,5 +57,8 @@ afterthought.
   at explicit scheduling points (`co_await YieldAwaiter`). It explores
   interleavings of those points, not arbitrary instruction-level interleavings of
   machine code.
-- Interleaving exploration does not yet apply partial-order reduction, so it
-  enumerates more equivalent schedules than necessary.
+- Interleaving exploration is sound and exhaustive up to the state abstraction
+  (states are memoised, so equivalent schedules are pruned), but it does not yet
+  compute explicit persistent sets (dependency-based partial-order reduction).
+- Invariants are checked inside the engine rather than through a pluggable
+  registry of independent check objects.

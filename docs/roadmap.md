@@ -16,5 +16,9 @@ Status of the phases defined for the project.
 
 1. Cross-backend comparison: run one scenario against `SimBackend` and
    `IoUringBackend` and diff the semantics.
-2. Partial-order reduction to prune equivalent interleavings.
-3. Profiling pass with `perf`/Instruments and evidence-backed optimisations.
+2. Persistent-set / dependency-based partial-order reduction on top of the
+   state-memoised explorer (state memoisation is done; explicit persistent sets
+   are not).
+3. Make invariants pluggable (a registry of check objects that observe engine
+   events) instead of living in the engine.
+4. Profiling pass with `perf`/Instruments and evidence-backed optimisations.

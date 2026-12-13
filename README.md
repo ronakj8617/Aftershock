@@ -35,6 +35,10 @@ and kernel semantics diverge.
 - A seed explorer that finds the first failing schedule.
 - Systematic **multi-threaded interleaving exploration** (C++20 coroutines) with
   delta-debugging to a minimal reproducing schedule.
+- **State-memoised systematic exploration** of concurrent programs (stateless
+  model checking): enumerates reachable states and prunes equivalent schedules.
+- **Pluggable registries** for scenarios and backends, so extending the
+  framework does not require touching the core.
 - A native Linux `io_uring` backend (built when `liburing` is present).
 
 ## Build
@@ -86,6 +90,17 @@ UBSan preset is the reliable local choice on macOS.
 
 # Delta-debug a failing interleaving down to a minimal reproduction
 ./build/release/aftershock-cli minimize --seeds 30 --threads 2
+
+# Exhaustively explore the state space with state memoisation
+./build/release/aftershock-cli por --threads 3
+```
+
+State-memoised exploration collapses equivalent schedules while staying sound:
+```
+$ aftershock-cli por --threads 3
+threads=3
+all interleavings: states=5248 executions=1680 violations=1674
+state-memoised:    states=175 executions=16 violations=10 pruned=114
 ```
 
 The interleaving explorer finds the classic lost-update race deterministically:
@@ -117,6 +132,8 @@ Example output for the race:
 - [`docs/writeup.md`](docs/writeup.md) — the technical narrative: why async I/O
   failures are hard to reproduce and how Aftershock makes them deterministic.
 - [`docs/design.md`](docs/design.md) — architecture and components.
+- [`docs/extending.md`](docs/extending.md) — how to add a scenario, backend,
+  invariant or concurrency model.
 - [`docs/state-machine.md`](docs/state-machine.md) — the operation lifecycle.
 - [`docs/invariants.md`](docs/invariants.md) — the correctness invariants.
 - [`docs/limitations.md`](docs/limitations.md) — what Aftershock proves, detects
