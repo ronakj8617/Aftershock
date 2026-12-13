@@ -4,8 +4,8 @@
 
 namespace aftershock {
 
-Operation::Operation(OperationId id, OpKind kind, BufferId buffer, VirtualTime submit_time)
-    : id_(id), kind_(kind), buffer_(buffer), submit_time_(submit_time) {}
+Operation::Operation(OperationId id, OpKind kind, BufferId buffer)
+    : id_(id), kind_(kind), buffer_(buffer) {}
 
 bool Operation::transition_to(OpState next, VirtualTime time) {
   if (!is_legal_transition(state_, next)) {

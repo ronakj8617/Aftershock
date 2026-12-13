@@ -44,7 +44,7 @@ struct CompletionInfo {
 /// false) so the caller can record a verification violation.
 class Operation {
  public:
-  Operation(OperationId id, OpKind kind, BufferId buffer, VirtualTime submit_time);
+  Operation(OperationId id, OpKind kind, BufferId buffer);
 
   OperationId id() const { return id_; }
   OpKind kind() const { return kind_; }

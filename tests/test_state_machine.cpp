@@ -25,8 +25,9 @@ TEST(StateMachine, IllegalTransitions) {
 }
 
 TEST(Operation, LifecycleRecordsTimestamps) {
-  Operation op(7, OpKind::Read, 3, 0);
+  Operation op(7, OpKind::Read, 3);
   EXPECT_EQ(op.state(), OpState::Created);
+  EXPECT_FALSE(op.submit_time().has_value());  // not submitted yet
 
   ASSERT_TRUE(op.mark_submitted(10));
   EXPECT_EQ(op.state(), OpState::Submitted);
@@ -47,7 +48,7 @@ TEST(Operation, LifecycleRecordsTimestamps) {
 }
 
 TEST(Operation, RejectsIllegalTransition) {
-  Operation op(1, OpKind::Read, 1, 0);
+  Operation op(1, OpKind::Read, 1);
   EXPECT_FALSE(op.mark_running(1));   // Created -> Running is illegal
   EXPECT_FALSE(op.retire(2));         // Created -> Retired is illegal
   EXPECT_EQ(op.state(), OpState::Created);

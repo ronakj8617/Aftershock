@@ -37,7 +37,7 @@ OperationId Engine::submit(OpKind kind, BufferId buffer) {
   } else {
     bit->second.owner = id;
   }
-  auto it = ops_.emplace(id, Operation(id, kind, buffer, scheduler_.now())).first;
+  auto it = ops_.emplace(id, Operation(id, kind, buffer)).first;
   Operation& op = it->second;
   ops_by_buffer_[buffer].push_back(id);
   op.mark_submitted(scheduler_.now());
