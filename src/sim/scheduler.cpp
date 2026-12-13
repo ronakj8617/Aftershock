@@ -1,5 +1,6 @@
 #include "aftershock/sim/scheduler.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace aftershock {
@@ -15,16 +16,18 @@ EventSeq Scheduler::schedule_at(VirtualTime time, EventKind kind, OperationId op
   task.payload = payload;
   task.fn = std::move(fn);
   const EventSeq seq = task.seq;
-  queue_.push(std::move(task));
+  heap_.push_back(std::move(task));
+  std::push_heap(heap_.begin(), heap_.end(), ScheduledTaskCompare{});
   return seq;
 }
 
 bool Scheduler::run_next() {
-  if (queue_.empty()) {
+  if (heap_.empty()) {
     return false;
   }
-  ScheduledTask task = queue_.top();
-  queue_.pop();
+  std::pop_heap(heap_.begin(), heap_.end(), ScheduledTaskCompare{});
+  ScheduledTask task = std::move(heap_.back());
+  heap_.pop_back();
   now_ = task.time;
   if (observer_) {
     observer_(task);

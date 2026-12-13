@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <queue>
 #include <vector>
 
 #include "aftershock/sim/event.hpp"
@@ -22,6 +21,7 @@ struct ScheduledTask {
   std::function<void()> fn;
 };
 
+/// Orders tasks by (time, seq), forming a min-heap.
 struct ScheduledTaskCompare {
   bool operator()(const ScheduledTask& a, const ScheduledTask& b) const {
     if (a.time != b.time) {
@@ -49,12 +49,16 @@ class Scheduler {
   /// Run every scheduled task in order until the queue is empty.
   void run_until_idle();
 
+  /// Reserve capacity for at least `n` pending tasks, avoiding repeated
+  /// reallocation when the number of events is known ahead of time.
+  void reserve(std::size_t n) { heap_.reserve(n); }
+
   /// Run at most one task. Returns false when the queue is empty.
   bool run_next();
 
   VirtualTime now() const { return now_; }
-  bool empty() const { return queue_.empty(); }
-  std::size_t pending() const { return queue_.size(); }
+  bool empty() const { return heap_.empty(); }
+  std::size_t pending() const { return heap_.size(); }
 
   Rng& rng() { return rng_; }
   std::uint64_t seed() const { return seed_; }
@@ -63,7 +67,7 @@ class Scheduler {
   void set_observer(Observer observer) { observer_ = std::move(observer); }
 
  private:
-  std::priority_queue<ScheduledTask, std::vector<ScheduledTask>, ScheduledTaskCompare> queue_;
+  std::vector<ScheduledTask> heap_;
   VirtualTime now_ = 0;
   EventSeq next_seq_ = 0;
   Rng rng_;

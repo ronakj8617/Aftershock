@@ -32,4 +32,22 @@ static void BM_SchedulerThroughput(benchmark::State& state) {
 }
 BENCHMARK(BM_SchedulerThroughput)->Arg(1000)->Arg(10000)->Arg(100000);
 
+// Same workload, but with the queue capacity reserved up front.
+static void BM_SchedulerThroughputReserved(benchmark::State& state) {
+  const auto events = static_cast<std::size_t>(state.range(0));
+  for (auto _ : state) {
+    Scheduler sched(1);
+    sched.reserve(events);
+    std::uint64_t sink = 0;
+    for (std::size_t i = 0; i < events; ++i) {
+      sched.schedule_at(static_cast<VirtualTime>(i % 64), EventKind::Custom, 0, 0, 0,
+                        [&sink] { ++sink; });
+    }
+    sched.run_until_idle();
+    benchmark::DoNotOptimize(sink);
+  }
+  state.SetItemsProcessed(state.iterations() * static_cast<std::int64_t>(events));
+}
+BENCHMARK(BM_SchedulerThroughputReserved)->Arg(1000)->Arg(10000)->Arg(100000);
+
 BENCHMARK_MAIN();
