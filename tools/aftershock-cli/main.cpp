@@ -17,6 +17,7 @@ void usage() {
   std::cout << "Aftershock - adversarial async I/O testing framework\n\n"
                "Usage:\n"
                "  aftershock-cli list\n"
+               "  aftershock-cli backends\n"
                "  aftershock-cli run <scenario> [--seed N] [--adversarial] [--trace] [--save-trace FILE]\n"
                "  aftershock-cli replay <scenario> --seed N [--adversarial] [--trace] [--save-trace FILE]\n"
                "  aftershock-cli report <scenario> --seed N\n"
@@ -107,6 +108,13 @@ int main(int argc, char** argv) {
         std::cout << "  " << info->description;
       }
       std::cout << "\n";
+    }
+    return 0;
+  }
+
+  if (opts.command == "backends") {
+    for (const std::string& name : aftershock::default_backends().names()) {
+      std::cout << "  " << name << "\n";
     }
     return 0;
   }

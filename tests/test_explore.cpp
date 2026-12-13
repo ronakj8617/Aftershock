@@ -50,3 +50,10 @@ TEST(Registry, RegisteredScenarioRuns) {
   const RunResult result = info->run(1, false);
   EXPECT_TRUE(result.failed());
 }
+
+TEST(Registry, ListsBuiltinBackends) {
+  const BackendRegistry& registry = default_backends();
+  EXPECT_NE(registry.find("sim"), nullptr);
+  EXPECT_EQ(registry.find("does-not-exist"), nullptr);
+  EXPECT_GE(registry.names().size(), 1u);
+}
