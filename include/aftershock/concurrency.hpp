@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "aftershock/sim/interleaving.hpp"
 
@@ -30,6 +31,7 @@ struct RaceResult {
   int final_value = 0;
   int expected = 0;
   std::size_t steps = 0;
+  std::vector<int> schedule;
 
   bool race_found() const { return final_value != expected; }
 };
@@ -49,7 +51,49 @@ inline RaceResult run_lost_update(std::uint64_t seed, int threads = 2) {
   result.final_value = counter.value;
   result.expected = threads;
   result.steps = scheduler.steps();
+  result.schedule = scheduler.schedule();
   return result;
+}
+
+/// Replay a fixed schedule of thread choices.
+inline RaceResult run_lost_update_schedule(const std::vector<int>& schedule, int threads = 2) {
+  SharedCounter counter;
+  InterleavingScheduler scheduler(0);
+  for (int i = 0; i < threads; ++i) {
+    scheduler.spawn(increment_task(counter));
+  }
+  scheduler.run_with_schedule(schedule);
+
+  RaceResult result;
+  result.threads = threads;
+  result.final_value = counter.value;
+  result.expected = threads;
+  result.steps = scheduler.steps();
+  result.schedule = scheduler.schedule();
+  return result;
+}
+
+/// Delta-debug a failing schedule down to a minimal decision prefix that still
+/// loses an update. Each step removes one scheduling decision and keeps the
+/// removal only if the race still occurs; the remaining steps are then
+/// scheduled in a deterministic default order. This isolates the scheduling
+/// decision(s) causally responsible for the race, rather than only reporting a
+/// failing seed.
+inline std::vector<int> minimize_schedule(std::vector<int> schedule, int threads = 2) {
+  bool changed = true;
+  while (changed) {
+    changed = false;
+    for (std::size_t i = 0; i < schedule.size(); ++i) {
+      std::vector<int> candidate = schedule;
+      candidate.erase(candidate.begin() + static_cast<std::ptrdiff_t>(i));
+      if (run_lost_update_schedule(candidate, threads).race_found()) {
+        schedule = std::move(candidate);
+        changed = true;
+        break;
+      }
+    }
+  }
+  return schedule;
 }
 
 /// A simple cooperative lock, used to demonstrate the fixed version.
@@ -86,6 +130,7 @@ inline RaceResult run_lost_update_locked(std::uint64_t seed, int threads = 2) {
   result.final_value = counter.value;
   result.expected = threads;
   result.steps = scheduler.steps();
+  result.schedule = scheduler.schedule();
   return result;
 }
 

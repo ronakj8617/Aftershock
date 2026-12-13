@@ -84,26 +84,71 @@ class InterleavingScheduler {
     finished_.push_back(false);
   }
 
-  /// Run until every thread has finished.
+  /// Run until every thread has finished, recording the chosen schedule.
   void run() {
+    schedule_.clear();
     while (true) {
       const int index = pick_runnable();
       if (index < 0) {
         break;
       }
-      auto handle = tasks_[static_cast<std::size_t>(index)].handle();
-      handle.resume();
-      ++steps_;
-      if (handle.done()) {
-        finished_[static_cast<std::size_t>(index)] = true;
-      }
+      schedule_.push_back(index);
+      step(index);
     }
   }
+
+  /// Run a fixed schedule of thread choices. If a scheduled choice is not
+  /// runnable the scheduler falls back to the first runnable thread, so a
+  /// schedule that is a valid prefix replays deterministically.
+  void run_with_schedule(const std::vector<int>& schedule) {
+    schedule_.clear();
+    std::size_t step_index = 0;
+    while (true) {
+      int index = -1;
+      if (step_index < schedule.size()) {
+        const int candidate = schedule[step_index];
+        if (candidate >= 0 && candidate < static_cast<int>(tasks_.size()) &&
+            !finished_[static_cast<std::size_t>(candidate)]) {
+          index = candidate;
+        }
+      }
+      if (index < 0) {
+        index = first_runnable();
+      }
+      if (index < 0) {
+        break;
+      }
+      schedule_.push_back(index);
+      step(index);
+      ++step_index;
+    }
+  }
+
+  /// The sequence of thread indices chosen during the last run.
+  const std::vector<int>& schedule() const { return schedule_; }
 
   std::size_t thread_count() const { return tasks_.size(); }
   std::size_t steps() const { return steps_; }
 
  private:
+  void step(int index) {
+    auto handle = tasks_[static_cast<std::size_t>(index)].handle();
+    handle.resume();
+    ++steps_;
+    if (handle.done()) {
+      finished_[static_cast<std::size_t>(index)] = true;
+    }
+  }
+
+  int first_runnable() const {
+    for (std::size_t i = 0; i < tasks_.size(); ++i) {
+      if (!finished_[i]) {
+        return static_cast<int>(i);
+      }
+    }
+    return -1;
+  }
+
   int pick_runnable() {
     std::vector<int> runnable;
     for (std::size_t i = 0; i < tasks_.size(); ++i) {
@@ -119,6 +164,7 @@ class InterleavingScheduler {
 
   std::vector<Task> tasks_;
   std::vector<bool> finished_;
+  std::vector<int> schedule_;
   Rng rng_;
   std::size_t steps_ = 0;
 };

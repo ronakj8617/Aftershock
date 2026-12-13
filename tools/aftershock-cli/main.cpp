@@ -19,7 +19,8 @@ void usage() {
                "  aftershock-cli replay <scenario> --seed N [--adversarial] [--trace] [--save-trace FILE]\n"
                "  aftershock-cli report <scenario> --seed N\n"
                "  aftershock-cli explore <scenario> [--seeds N] [--adversarial]\n"
-               "  aftershock-cli races [--seeds N] [--threads N]\n\n"
+               "  aftershock-cli races [--seeds N] [--threads N]\n"
+               "  aftershock-cli minimize [--seeds N] [--threads N]\n\n"
                "Scenarios:\n"
                "  cancel-race         cancellation/completion race (expected to fail)\n"
                "  completion-first    cancellation loses the race (expected to pass)\n"
@@ -168,6 +169,38 @@ int main(int argc, char** argv) {
                 << " expected=" << report.example.expected << ")\n";
     }
     return report.found ? 1 : 0;
+  }
+
+  if (opts.command == "minimize") {
+    const aftershock::RaceExploration report =
+        aftershock::explore_lost_update(1, opts.seeds, opts.threads);
+    if (!report.found) {
+      std::cout << "no race found in " << report.explored << " interleavings\n";
+      return 0;
+    }
+    const std::vector<int> minimal =
+        aftershock::minimize_schedule(report.example.schedule, opts.threads);
+    const aftershock::RaceResult replay =
+        aftershock::run_lost_update_schedule(minimal, opts.threads);
+    std::cout << "first failing seed: " << report.first_failing_seed << "\n";
+    std::cout << "full schedule (" << report.example.schedule.size() << " steps):";
+    for (const int choice : report.example.schedule) {
+      std::cout << ' ' << choice;
+    }
+    std::cout << "\n";
+    std::cout << "minimal decision prefix (" << minimal.size() << "):";
+    for (const int choice : minimal) {
+      std::cout << ' ' << choice;
+    }
+    std::cout << "\n";
+    std::cout << "effective schedule (" << replay.schedule.size() << " steps):";
+    for (const int choice : replay.schedule) {
+      std::cout << ' ' << choice;
+    }
+    std::cout << "\n";
+    std::cout << "replay final=" << replay.final_value << " expected=" << replay.expected
+              << (replay.race_found() ? " (race reproduced)\n" : " (no race)\n");
+    return replay.race_found() ? 1 : 0;
   }
 
   std::cerr << "unknown command: " << opts.command << "\n";

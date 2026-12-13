@@ -37,3 +37,12 @@ TEST(Interleaving, MoreThreadsLoseMoreUpdates) {
   const RaceResult result = run_lost_update(3, 4);
   EXPECT_LE(result.final_value, result.expected);
 }
+
+TEST(Interleaving, MinimizesFailingSchedule) {
+  const RaceExploration report = explore_lost_update(1, 50, 2);
+  ASSERT_TRUE(report.found);
+  const std::vector<int> minimal = minimize_schedule(report.example.schedule, 2);
+  EXPECT_LE(minimal.size(), report.example.schedule.size());
+  // The minimized schedule must still reproduce the race.
+  EXPECT_TRUE(run_lost_update_schedule(minimal, 2).race_found());
+}
