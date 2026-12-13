@@ -33,6 +33,14 @@ class Engine final : public CompletionSink {
   Engine(std::string scenario, std::uint64_t seed, BackendFactory factory,
          EngineConfig config = {});
 
+  // The backend schedules callbacks that hold a reference to this engine (as
+  // its CompletionSink). Copying or moving it would leave those references
+  // dangling, so both are disabled.
+  Engine(const Engine&) = delete;
+  Engine& operator=(const Engine&) = delete;
+  Engine(Engine&&) = delete;
+  Engine& operator=(Engine&&) = delete;
+
   /// Allocate a tracked buffer. Returns its id.
   BufferId allocate_buffer();
 
