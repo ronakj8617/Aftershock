@@ -1,0 +1,3 @@
+add_executable(aftershock_benchmarks bench_engine.cpp)
+target_link_libraries(aftershock_benchmarks PRIVATE aftershock benchmark::benchmark)
+aftershock_set_warnings(aftershock_benchmarks)

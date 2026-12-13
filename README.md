@@ -1,0 +1,101 @@
+# Aftershock
+
+**An adversarial testing and verification framework for asynchronous I/O and
+concurrency in C++.**
+
+Aftershock systematically explores adverse execution schedules, detects
+violations of explicit correctness invariants, and reproduces failures
+deterministically from a seed. It targets the class of bugs that ordinary stress
+testing almost never reproduces reliably: cancellation/completion races, late
+completions against released buffers, double completion, resource leaks and
+operations that never reach a terminal state.
+
+## The central idea
+
+Most deterministic concurrency testers (Coyote, Loom, Shuttle, Relacy, GenMC,
+Nidhugg, `rr`, ThreadSanitizer) model **threads, locks and atomics**. Async-I/O
+test suites are non-systematic. Aftershock treats **the completion of an
+asynchronous operation as a first-class schedulable event**, so the races that
+matter for I/O — where cancellation and completion interleave — can be explored
+systematically and then replayed against a native backend to see where simulator
+and kernel semantics diverge.
+
+## What works today
+
+- A deterministic, single-threaded virtual-time scheduler (`Scheduler`).
+- An explicit operation state machine with a validated transition table
+  (`Created → Submitted → Running → Cancelling → Completed/Cancelled/Failed →
+  Retired`).
+- A portable, OS-independent I/O simulator (`SimBackend`) that schedules
+  `Start`, `Completion` and `CancelTakeEffect` events.
+- A verification engine that detects illegal transitions, double completion,
+  completion-after-release, premature release, resource leaks, never-terminal
+  operations and completion-accounting mismatches.
+- Structured traces and reproducible failure reports keyed by seed.
+- A seed explorer that finds the first failing schedule.
+- A native Linux `io_uring` backend (built when `liburing` is present).
+
+## Build
+
+Requires CMake ≥ 3.24, a C++20 compiler, and Ninja. Tests and benchmarks are
+fetched automatically (GoogleTest, Google Benchmark).
+
+```sh
+cmake --preset release
+cmake --build --preset release
+ctest --preset release
+```
+
+### Sanitizer presets
+
+```sh
+cmake --preset asan   && cmake --build --preset asan   && ctest --test-dir build/asan
+cmake --preset ubsan  && cmake --build --preset ubsan  && ctest --test-dir build/ubsan
+cmake --preset tsan   && cmake --build --preset tsan   && ctest --test-dir build/tsan
+```
+
+These run in CI on Linux. Note: AddressSanitizer can hang at startup on some
+macOS/Xcode combinations (a host toolchain issue, unrelated to Aftershock); the
+UBSan preset is the reliable local choice on macOS.
+
+## Run
+
+```sh
+# Reproduce the canonical cancellation/completion race
+./build/release/aftershock-cli run cancel-race --seed 1 --trace
+
+# A "safe" variant where cancellation loses the race
+./build/release/aftershock-cli run completion-first --seed 1
+
+# Structured failure report with a minimal causal prefix
+./build/release/aftershock-cli report cancel-race --seed 1
+
+# Explore many schedules and report the first failure
+./build/release/aftershock-cli explore cancel-race --seeds 50 --adversarial
+```
+
+Example output for the race:
+
+```
+[t=900 seq=4] CancelTakeEffect op#1 buf#1 cancelled
+[t=950 seq=5] Release buf#1 buffer released
+[t=1000 seq=6] Completion op#1 buf#1 payload=4096 late completion
+2 violation(s):
+  [t=1000] DoubleCompletion op#1: completion delivered to operation already in state Cancelled
+  [t=1000] CompletionAfterRelease op#1 buf#1: completion arrived after the buffer was released (use-after-free risk)
+```
+
+## Documentation
+
+- [`docs/design.md`](docs/design.md) — architecture and components.
+- [`docs/state-machine.md`](docs/state-machine.md) — the operation lifecycle.
+- [`docs/invariants.md`](docs/invariants.md) — the correctness invariants.
+- [`docs/limitations.md`](docs/limitations.md) — what Aftershock proves, detects
+  and does **not** cover.
+- [`docs/roadmap.md`](docs/roadmap.md) — phases and status.
+
+## Platform support
+
+The core framework and the deterministic simulator build and run on macOS and
+Linux. The `io_uring` backend is Linux-only and is enabled automatically when
+`liburing` is found.
