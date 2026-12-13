@@ -6,6 +6,7 @@ add_executable(aftershock_tests
   test_explore.cpp
   test_engine.cpp
   test_trace.cpp
+  test_interleaving.cpp
 )
 target_link_libraries(aftershock_tests PRIVATE aftershock GTest::gtest_main)
 aftershock_set_warnings(aftershock_tests)

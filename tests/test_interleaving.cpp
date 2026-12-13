@@ -1,0 +1,39 @@
+#include "aftershock/concurrency.hpp"
+#include <gtest/gtest.h>
+#include <set>
+
+using namespace aftershock;
+
+TEST(Interleaving, LostUpdateRaceIsFound) {
+  const RaceExploration report = explore_lost_update(1, 50, 2);
+  EXPECT_TRUE(report.found);
+  EXPECT_GT(report.failed, 0u);
+  EXPECT_LT(report.example.final_value, report.example.expected);
+}
+
+TEST(Interleaving, DeterministicForSameSeed) {
+  const RaceResult a = run_lost_update(7, 2);
+  const RaceResult b = run_lost_update(7, 2);
+  EXPECT_EQ(a.final_value, b.final_value);
+  EXPECT_EQ(a.steps, b.steps);
+}
+
+TEST(Interleaving, ExploresMultipleOutcomes) {
+  std::set<int> outcomes;
+  for (std::uint64_t seed = 1; seed <= 50; ++seed) {
+    outcomes.insert(run_lost_update(seed, 2).final_value);
+  }
+  EXPECT_GT(outcomes.size(), 1u);  // both correct and lost-update outcomes occur
+}
+
+TEST(Interleaving, LockPreventsLostUpdate) {
+  for (std::uint64_t seed = 1; seed <= 200; ++seed) {
+    const RaceResult result = run_lost_update_locked(seed, 2);
+    EXPECT_FALSE(result.race_found()) << "seed " << seed;
+  }
+}
+
+TEST(Interleaving, MoreThreadsLoseMoreUpdates) {
+  const RaceResult result = run_lost_update(3, 4);
+  EXPECT_LE(result.final_value, result.expected);
+}

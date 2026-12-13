@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "aftershock/concurrency.hpp"
 #include "aftershock/report.hpp"
 #include "aftershock/scenarios.hpp"
 
@@ -17,7 +18,8 @@ void usage() {
                "  aftershock-cli run <scenario> [--seed N] [--adversarial] [--trace] [--save-trace FILE]\n"
                "  aftershock-cli replay <scenario> --seed N [--adversarial] [--trace] [--save-trace FILE]\n"
                "  aftershock-cli report <scenario> --seed N\n"
-               "  aftershock-cli explore <scenario> [--seeds N] [--adversarial]\n\n"
+               "  aftershock-cli explore <scenario> [--seeds N] [--adversarial]\n"
+               "  aftershock-cli races [--seeds N] [--threads N]\n\n"
                "Scenarios:\n"
                "  cancel-race         cancellation/completion race (expected to fail)\n"
                "  completion-first    cancellation loses the race (expected to pass)\n"
@@ -52,6 +54,7 @@ struct Options {
   std::string save_trace;
   std::uint64_t seed = 1;
   std::uint64_t seeds = 100;
+  int threads = 2;
   bool adversarial = false;
   bool trace = false;
 };
@@ -68,6 +71,8 @@ Options parse(int argc, char** argv) {
       opts.seed = std::strtoull(args[++i].c_str(), nullptr, 10);
     } else if (a == "--seeds" && i + 1 < args.size()) {
       opts.seeds = std::strtoull(args[++i].c_str(), nullptr, 10);
+    } else if (a == "--threads" && i + 1 < args.size()) {
+      opts.threads = static_cast<int>(std::strtol(args[++i].c_str(), nullptr, 10));
     } else if (a == "--adversarial") {
       opts.adversarial = true;
     } else if (a == "--trace") {
@@ -105,7 +110,9 @@ int main(int argc, char** argv) {
     return 0;
   }
 
-  if (opts.scenario.empty()) {
+  const bool needs_scenario = opts.command == "run" || opts.command == "replay" ||
+                              opts.command == "report" || opts.command == "explore";
+  if (needs_scenario && opts.scenario.empty()) {
     std::cerr << "error: no scenario given\n";
     usage();
     return 2;
@@ -148,6 +155,19 @@ int main(int argc, char** argv) {
     }
     std::cout << "explored " << opts.seeds << " seeds, " << failures << " failing\n";
     return failures == 0 ? 0 : 1;
+  }
+
+  if (opts.command == "races") {
+    const aftershock::RaceExploration report =
+        aftershock::explore_lost_update(1, opts.seeds, opts.threads);
+    std::cout << "explored " << report.explored << " interleavings of " << opts.threads
+              << " threads; " << report.failed << " lost an update\n";
+    if (report.found) {
+      std::cout << "first failing seed: " << report.first_failing_seed
+                << " (final=" << report.example.final_value
+                << " expected=" << report.example.expected << ")\n";
+    }
+    return report.found ? 1 : 0;
   }
 
   std::cerr << "unknown command: " << opts.command << "\n";

@@ -1,0 +1,126 @@
+#pragma once
+
+#include <coroutine>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+#include "aftershock/sim/rng.hpp"
+
+namespace aftershock {
+
+/// Suspends the current cooperative thread and returns control to the
+/// interleaving scheduler, which may then run another thread.
+///
+/// Every `co_await YieldAwaiter{}` is an explicit scheduling point, so the
+/// scheduler controls the interleaving exactly and can reproduce it from a seed.
+struct YieldAwaiter {
+  bool await_ready() const noexcept { return false; }
+  void await_suspend(std::coroutine_handle<>) const noexcept {}
+  void await_resume() const noexcept {}
+};
+
+/// A cooperative thread, implemented as a C++20 coroutine.
+///
+/// The coroutine body runs when the scheduler first resumes it and suspends at
+/// each `co_await YieldAwaiter{}`. This models concurrency without real
+/// operating-system threads, which is what makes the interleaving explorable
+/// and deterministic.
+class Task {
+ public:
+  struct promise_type {
+    Task get_return_object() noexcept {
+      return Task{std::coroutine_handle<promise_type>::from_promise(*this)};
+    }
+    std::suspend_always initial_suspend() noexcept { return {}; }
+    std::suspend_always final_suspend() noexcept { return {}; }
+    void return_void() noexcept {}
+    void unhandled_exception() noexcept { std::terminate(); }
+  };
+
+  Task() noexcept = default;
+  explicit Task(std::coroutine_handle<promise_type> handle) noexcept : handle_(handle) {}
+
+  Task(const Task&) = delete;
+  Task& operator=(const Task&) = delete;
+
+  Task(Task&& other) noexcept : handle_(other.handle_) { other.handle_ = {}; }
+  Task& operator=(Task&& other) noexcept {
+    if (this != &other) {
+      if (handle_) {
+        handle_.destroy();
+      }
+      handle_ = other.handle_;
+      other.handle_ = {};
+    }
+    return *this;
+  }
+
+  ~Task() {
+    if (handle_) {
+      handle_.destroy();
+    }
+  }
+
+  std::coroutine_handle<promise_type> handle() const noexcept { return handle_; }
+  bool done() const noexcept { return handle_ && handle_.done(); }
+
+ private:
+  std::coroutine_handle<promise_type> handle_{};
+};
+
+/// Explores interleavings of cooperative threads.
+///
+/// At each scheduling point the scheduler picks one runnable thread using a
+/// seeded RNG. Different seeds therefore explore different interleavings, and a
+/// particular interleaving is reproducible from its seed.
+class InterleavingScheduler {
+ public:
+  explicit InterleavingScheduler(std::uint64_t seed) : rng_(seed) {}
+
+  void spawn(Task task) {
+    tasks_.push_back(std::move(task));
+    finished_.push_back(false);
+  }
+
+  /// Run until every thread has finished.
+  void run() {
+    while (true) {
+      const int index = pick_runnable();
+      if (index < 0) {
+        break;
+      }
+      auto handle = tasks_[static_cast<std::size_t>(index)].handle();
+      handle.resume();
+      ++steps_;
+      if (handle.done()) {
+        finished_[static_cast<std::size_t>(index)] = true;
+      }
+    }
+  }
+
+  std::size_t thread_count() const { return tasks_.size(); }
+  std::size_t steps() const { return steps_; }
+
+ private:
+  int pick_runnable() {
+    std::vector<int> runnable;
+    for (std::size_t i = 0; i < tasks_.size(); ++i) {
+      if (!finished_[i]) {
+        runnable.push_back(static_cast<int>(i));
+      }
+    }
+    if (runnable.empty()) {
+      return -1;
+    }
+    return runnable[rng_.uniform(runnable.size())];
+  }
+
+  std::vector<Task> tasks_;
+  std::vector<bool> finished_;
+  Rng rng_;
+  std::size_t steps_ = 0;
+};
+
+}  // namespace aftershock
