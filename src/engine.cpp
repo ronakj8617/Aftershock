@@ -161,14 +161,15 @@ void Engine::on_completion(OperationId op, CompletionInfo info) {
     record(EventKind::Completion, op, o.buffer(), info.result, "late completion");
     return;
   }
+  const OpState target = info.failed ? OpState::Failed : OpState::Completed;
   const bool ok = info.failed ? o.mark_failed(scheduler_.now(), info.result)
                               : o.mark_completed(scheduler_.now(), info);
   if (!ok) {
-    verifier_.illegal_transition(scheduler_.now(), op, o.state(), OpState::Completed);
+    verifier_.illegal_transition(scheduler_.now(), op, o.state(), target);
     return;
   }
   ++terminal_count_;
-  record(EventKind::Completion, op, o.buffer(), info.result, "completed");
+  record(EventKind::Completion, op, o.buffer(), info.result, info.failed ? "failed" : "completed");
   schedule_retire(op, scheduler_.now() + config_.retire_latency);
 }
 
