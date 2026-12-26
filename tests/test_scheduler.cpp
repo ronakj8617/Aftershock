@@ -30,6 +30,22 @@ TEST(Scheduler, AdvancesVirtualClock) {
   EXPECT_TRUE(sched.empty());
 }
 
+TEST(Scheduler, NeverMovesTimeBackward) {
+  Scheduler sched(1);
+  std::vector<VirtualTime> observed;
+  sched.set_observer([&observed](const ScheduledTask& task) { observed.push_back(task.time); });
+
+  sched.schedule_at(500, EventKind::Custom, 0, 0, 0, [] {});
+  sched.run_until_idle();  // now = 500
+  sched.schedule_at(100, EventKind::Custom, 0, 0, 0, [] {});  // scheduled in the past
+  sched.run_until_idle();
+
+  ASSERT_EQ(observed.size(), 2u);
+  EXPECT_GE(observed[1], observed[0]);  // monotonic
+  EXPECT_EQ(observed[1], 500u);         // folded into the present
+  EXPECT_GE(sched.now(), 500u);
+}
+
 TEST(Rng, DeterministicForSameSeed) {
   Rng a(12345);
   Rng b(12345);

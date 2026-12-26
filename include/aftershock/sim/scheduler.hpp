@@ -43,6 +43,9 @@ class Scheduler {
   explicit Scheduler(std::uint64_t seed) : rng_(seed), seed_(seed) {}
 
   /// Schedule a task at an absolute virtual time. Returns the assigned seq.
+  ///
+  /// Virtual time is monotonic: a time earlier than the current time is folded
+  /// into the present so the clock never moves backwards.
   EventSeq schedule_at(VirtualTime time, EventKind kind, OperationId op, BufferId buffer,
                        std::int64_t payload, std::function<void()> fn);
 

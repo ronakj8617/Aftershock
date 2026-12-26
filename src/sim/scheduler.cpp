@@ -7,6 +7,12 @@ namespace aftershock {
 
 EventSeq Scheduler::schedule_at(VirtualTime time, EventKind kind, OperationId op, BufferId buffer,
                                 std::int64_t payload, std::function<void()> fn) {
+  // Virtual time is monotonic: an event scheduled in the "past" is folded into
+  // the present so the clock never moves backwards (which would break timestamp
+  // and trace ordering).
+  if (time < now_) {
+    time = now_;
+  }
   ScheduledTask task;
   task.time = time;
   task.seq = next_seq_++;
