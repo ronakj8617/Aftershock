@@ -42,7 +42,13 @@ class Rng {
     if (hi <= lo) {
       return lo;
     }
-    return lo + uniform(hi - lo + 1);
+    const std::uint64_t span = hi - lo;
+    if (span == UINT64_MAX) {
+      // The range covers the entire 64-bit space (lo == 0, hi == UINT64_MAX),
+      // where span + 1 would wrap to 0.
+      return next_u64();
+    }
+    return lo + uniform(span + 1);
   }
 
   /// Uniform double in [0, 1).

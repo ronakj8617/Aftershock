@@ -79,3 +79,30 @@ TEST(Rng, UniformZeroIsZero) {
   Rng rng(1);
   EXPECT_EQ(rng.uniform(0), 0u);
 }
+
+TEST(Rng, UniformRangeCoversFull64BitRange) {
+  Rng rng(12345);
+  bool saw_nonzero = false;
+  std::uint64_t max_seen = 0;
+  for (int i = 0; i < 10000; ++i) {
+    const std::uint64_t value = rng.uniform_range(0, UINT64_MAX);
+    if (value != 0) {
+      saw_nonzero = true;
+    }
+    if (value > max_seen) {
+      max_seen = value;
+    }
+  }
+  EXPECT_TRUE(saw_nonzero);                       // old code returned 0 forever
+  EXPECT_GT(max_seen, (std::uint64_t{1} << 63));  // reaches the high half
+}
+
+TEST(Rng, UniformRangeIsInclusive) {
+  Rng rng(99);
+  for (int i = 0; i < 1000; ++i) {
+    const std::uint64_t value = rng.uniform_range(10, 12);
+    EXPECT_GE(value, 10u);
+    EXPECT_LE(value, 12u);
+  }
+  EXPECT_EQ(rng.uniform_range(7, 7), 7u);
+}
