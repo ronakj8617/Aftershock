@@ -71,7 +71,7 @@ class PorExplorer {
     visited_.clear();
     violations_.clear();
     memoize_ = memoize;
-    dfs(initial_);
+    explore_iterative();
     return stats_;
   }
 
@@ -97,12 +97,20 @@ class PorExplorer {
     return out;
   }
 
-  void dfs(ProgramState state) {
+  struct Frame {
+    ProgramState state;
+    std::vector<int> enabled;
+    std::size_t next_child = 0;
+  };
+
+  /// Visit a state: memoise, count it, and either record a terminal result or
+  /// push a frame to continue from. Returns true when a frame was pushed.
+  bool enter(const ProgramState& state, std::vector<Frame>& stack) {
     ++stats_.states_explored;
     if (memoize_) {
       if (!visited_.insert(key(state)).second) {
         ++stats_.pruned_states;
-        return;
+        return false;
       }
     }
     ++stats_.states_unique;
@@ -119,16 +127,32 @@ class PorExplorer {
         ++stats_.violations;
         violations_.push_back(state);
       }
-      return;
+      return false;
     }
+    stack.push_back(Frame{state, std::move(enabled), 0});
+    return true;
+  }
 
-    for (const int thread : enabled) {
-      ProgramState next = state;
-      const Action& action = programs_[static_cast<std::size_t>(thread)]
-                                 [static_cast<std::size_t>(next.pc[static_cast<std::size_t>(thread)])];
-      action.effect(next);
-      ++next.pc[static_cast<std::size_t>(thread)];
-      dfs(std::move(next));
+  /// Depth-first exploration using an explicit stack, so that a deep program
+  /// cannot overflow the call stack. Visits states in the same order as a
+  /// recursive search would.
+  void explore_iterative() {
+    std::vector<Frame> stack;
+    enter(initial_, stack);
+    while (!stack.empty()) {
+      Frame& frame = stack.back();
+      if (frame.next_child < frame.enabled.size()) {
+        const int thread = frame.enabled[frame.next_child++];
+        ProgramState child = frame.state;
+        const Action& action =
+            programs_[static_cast<std::size_t>(thread)]
+                     [static_cast<std::size_t>(child.pc[static_cast<std::size_t>(thread)])];
+        action.effect(child);
+        ++child.pc[static_cast<std::size_t>(thread)];
+        enter(child, stack);
+      } else {
+        stack.pop_back();
+      }
     }
   }
 

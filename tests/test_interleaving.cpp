@@ -67,6 +67,12 @@ TEST(Por, IsDeterministic) {
   EXPECT_EQ(a.violations, b.violations);
 }
 
+TEST(Por, ExploresLargerPrograms) {
+  const PorStats stats = explore_lost_update_systematic(4);
+  EXPECT_GT(stats.violations, 0u);
+  EXPECT_GT(stats.states_unique, 0u);
+}
+
 namespace {
 Task spin_forever() {
   while (true) {
