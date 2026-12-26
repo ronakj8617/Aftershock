@@ -21,7 +21,21 @@ class Rng {
   }
 
   /// Uniform integer in [0, bound). Returns 0 when bound == 0.
-  std::uint64_t uniform(std::uint64_t bound) { return bound == 0 ? 0 : next_u64() % bound; }
+  ///
+  /// Uses rejection sampling so the result is unbiased (a plain `% bound` is
+  /// biased whenever bound does not divide 2^64). Still fully deterministic.
+  std::uint64_t uniform(std::uint64_t bound) {
+    if (bound == 0) {
+      return 0;
+    }
+    const std::uint64_t threshold = (0u - bound) % bound;  // 2^64 % bound
+    while (true) {
+      const std::uint64_t value = next_u64();
+      if (value >= threshold) {
+        return value % bound;
+      }
+    }
+  }
 
   /// Uniform integer in [lo, hi] inclusive.
   std::uint64_t uniform_range(std::uint64_t lo, std::uint64_t hi) {

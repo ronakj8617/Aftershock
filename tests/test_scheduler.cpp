@@ -59,3 +59,23 @@ TEST(Rng, DifferentSeedsDiverge) {
   Rng b(2);
   EXPECT_NE(a.next_u64(), b.next_u64());
 }
+
+TEST(Rng, UniformStaysInRangeAndCovers) {
+  Rng rng(12345);
+  std::vector<int> counts(6, 0);
+  for (int i = 0; i < 60000; ++i) {
+    const std::uint64_t value = rng.uniform(6);
+    ASSERT_LT(value, 6u);
+    ++counts[static_cast<std::size_t>(value)];
+  }
+  // Each bucket should be within 20% of the 10000 expected draws.
+  for (const int count : counts) {
+    EXPECT_GT(count, 8000);
+    EXPECT_LT(count, 12000);
+  }
+}
+
+TEST(Rng, UniformZeroIsZero) {
+  Rng rng(1);
+  EXPECT_EQ(rng.uniform(0), 0u);
+}
