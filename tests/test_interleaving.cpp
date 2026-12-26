@@ -66,3 +66,20 @@ TEST(Por, IsDeterministic) {
   EXPECT_EQ(a.states_unique, b.states_unique);
   EXPECT_EQ(a.violations, b.violations);
 }
+
+namespace {
+Task spin_forever() {
+  while (true) {
+    co_await YieldAwaiter{};
+  }
+}
+}  // namespace
+
+TEST(Interleaving, StepBudgetStopsNonTerminatingThreads) {
+  InterleavingScheduler scheduler(1);
+  scheduler.set_max_steps(1000);
+  scheduler.spawn(spin_forever());
+  scheduler.run();
+  EXPECT_TRUE(scheduler.budget_exhausted());
+  EXPECT_EQ(scheduler.steps(), 1000u);
+}

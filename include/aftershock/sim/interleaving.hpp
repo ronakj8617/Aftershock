@@ -85,15 +85,25 @@ class InterleavingScheduler {
   }
 
   /// Run until every thread has finished, recording the chosen schedule.
+  ///
+  /// Execution stops early if `max_steps()` is reached (for example because a
+  /// thread never terminates); check budget_exhausted() to detect that.
   void run() {
     schedule_.clear();
+    budget_exhausted_ = false;
+    std::size_t executed = 0;
     while (true) {
       const int index = pick_runnable();
       if (index < 0) {
         break;
       }
+      if (executed >= max_steps_) {
+        budget_exhausted_ = true;
+        break;
+      }
       schedule_.push_back(index);
       step(index);
+      ++executed;
     }
   }
 
@@ -102,7 +112,9 @@ class InterleavingScheduler {
   /// schedule that is a valid prefix replays deterministically.
   void run_with_schedule(const std::vector<int>& schedule) {
     schedule_.clear();
+    budget_exhausted_ = false;
     std::size_t step_index = 0;
+    std::size_t executed = 0;
     while (true) {
       int index = -1;
       if (step_index < schedule.size()) {
@@ -118,9 +130,14 @@ class InterleavingScheduler {
       if (index < 0) {
         break;
       }
+      if (executed >= max_steps_) {
+        budget_exhausted_ = true;
+        break;
+      }
       schedule_.push_back(index);
       step(index);
       ++step_index;
+      ++executed;
     }
   }
 
@@ -129,6 +146,13 @@ class InterleavingScheduler {
 
   std::size_t thread_count() const { return tasks_.size(); }
   std::size_t steps() const { return steps_; }
+
+  /// Maximum number of steps a single run may execute before it gives up.
+  std::size_t max_steps() const { return max_steps_; }
+  void set_max_steps(std::size_t value) { max_steps_ = value; }
+
+  /// True when the last run stopped because the step budget was reached.
+  bool budget_exhausted() const { return budget_exhausted_; }
 
  private:
   void step(int index) {
@@ -167,6 +191,8 @@ class InterleavingScheduler {
   std::vector<int> schedule_;
   Rng rng_;
   std::size_t steps_ = 0;
+  std::size_t max_steps_ = 100000000;  // guard against non-terminating threads
+  bool budget_exhausted_ = false;
 };
 
 }  // namespace aftershock
