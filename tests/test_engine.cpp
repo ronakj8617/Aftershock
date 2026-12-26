@@ -83,3 +83,23 @@ TEST(Engine, FailedCompletionIsReportedAsFailed) {
   EXPECT_TRUE(recorded_as_failed);
   EXPECT_FALSE(recorded_as_completed);
 }
+
+TEST(Engine, ReleasingUnknownBufferIsFlagged) {
+  Engine engine("release-unknown", 1, sim_factory());
+  engine.release_buffer(999);  // never allocated
+  engine.run();
+  engine.shutdown();
+  engine.run();
+  EXPECT_TRUE(has_violation(engine.verifier(), ViolationKind::InvalidBuffer));
+}
+
+TEST(Engine, DoubleReleaseIsFlagged) {
+  Engine engine("double-release", 1, sim_factory());
+  const BufferId buffer = engine.allocate_buffer();
+  engine.release_buffer(buffer);
+  engine.release_buffer(buffer);
+  engine.run();
+  engine.shutdown();
+  engine.run();
+  EXPECT_TRUE(has_violation(engine.verifier(), ViolationKind::InvalidBuffer));
+}

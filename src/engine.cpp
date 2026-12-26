@@ -71,10 +71,14 @@ void Engine::request_cancel(OperationId op) {
 void Engine::release_buffer(BufferId buffer) {
   auto it = buffers_.find(buffer);
   if (it == buffers_.end()) {
+    verifier_.invalid_buffer(scheduler_.now(), kInvalidOperationId, buffer,
+                             "release of an unknown buffer");
     return;
   }
   BufferRecord& rec = it->second;
   if (rec.state == ResourceState::Released) {
+    verifier_.invalid_buffer(scheduler_.now(), kInvalidOperationId, buffer,
+                             "double release of a buffer");
     return;
   }
   rec.state = ResourceState::Released;
