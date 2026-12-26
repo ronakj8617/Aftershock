@@ -41,14 +41,78 @@ std::string Trace::dump() const {
   return os.str();
 }
 
+namespace {
+
+/// Escape characters that would break the line/tab-delimited format.
+std::string escape_field(const std::string& in) {
+  std::string out;
+  out.reserve(in.size());
+  for (const char c : in) {
+    switch (c) {
+      case '\\':
+        out += "\\\\";
+        break;
+      case '\t':
+        out += "\\t";
+        break;
+      case '\n':
+        out += "\\n";
+        break;
+      case '\r':
+        out += "\\r";
+        break;
+      default:
+        out += c;
+        break;
+    }
+  }
+  return out;
+}
+
+/// Inverse of escape_field.
+std::string unescape_field(const std::string& in) {
+  std::string out;
+  out.reserve(in.size());
+  for (std::size_t i = 0; i < in.size(); ++i) {
+    if (in[i] == '\\' && i + 1 < in.size()) {
+      switch (in[i + 1]) {
+        case '\\':
+          out += '\\';
+          ++i;
+          break;
+        case 't':
+          out += '\t';
+          ++i;
+          break;
+        case 'n':
+          out += '\n';
+          ++i;
+          break;
+        case 'r':
+          out += '\r';
+          ++i;
+          break;
+        default:
+          out += in[i];
+          break;
+      }
+    } else {
+      out += in[i];
+    }
+  }
+  return out;
+}
+
+}  // namespace
+
 std::string Trace::to_tsv() const {
   std::ostringstream os;
   os << "# aftershock-trace v1\n";
-  os << "scenario\t" << scenario_ << "\n";
+  os << "scenario\t" << escape_field(scenario_) << "\n";
   os << "seed\t" << seed_ << "\n";
   for (const TraceEntry& e : entries_) {
     os << e.time << '\t' << e.seq << '\t' << to_string(e.kind) << '\t' << e.op << '\t' << e.buffer
-       << '\t' << e.payload << '\t' << e.detail << '\n';
+       << '\t' << e.payload << '\t' << escape_field(e.detail) << '\n';
   }
   return os.str();
 }
@@ -66,6 +130,7 @@ Trace Trace::from_tsv(const std::string& text) {
     std::getline(fields, first, '\t');
     if (first == "scenario") {
       std::getline(fields, trace.scenario_);
+      trace.scenario_ = unescape_field(trace.scenario_);
       continue;
     }
     if (first == "seed") {
@@ -94,7 +159,7 @@ Trace Trace::from_tsv(const std::string& text) {
     entry.op = std::strtoull(op.c_str(), nullptr, 10);
     entry.buffer = std::strtoull(buffer.c_str(), nullptr, 10);
     entry.payload = static_cast<std::int64_t>(std::strtoll(payload.c_str(), nullptr, 10));
-    entry.detail = detail;
+    entry.detail = unescape_field(detail);
     trace.entries_.push_back(std::move(entry));
   }
   return trace;
