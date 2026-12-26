@@ -20,7 +20,6 @@ BufferId Engine::allocate_buffer() {
   BufferRecord rec;
   rec.id = id;
   rec.state = ResourceState::Allocated;
-  rec.owner = kInvalidOperationId;
   rec.alloc_time = scheduler_.now();
   buffers_.emplace(id, rec);
   record(EventKind::Alloc, kInvalidOperationId, id, 0, "buffer allocated");
@@ -30,16 +29,17 @@ BufferId Engine::allocate_buffer() {
 OperationId Engine::submit(OpKind kind, BufferId buffer) {
   const OperationId id = next_op_id_++;
   auto bit = buffers_.find(buffer);
+  const bool valid_buffer = bit != buffers_.end() && bit->second.state == ResourceState::Allocated;
   if (bit == buffers_.end()) {
     verifier_.invalid_buffer(scheduler_.now(), id, buffer, "submit against an unknown buffer");
   } else if (bit->second.state == ResourceState::Released) {
     verifier_.invalid_buffer(scheduler_.now(), id, buffer, "submit against an already-released buffer");
-  } else {
-    bit->second.owner = id;
   }
   auto it = ops_.emplace(id, Operation(id, kind, buffer)).first;
   Operation& op = it->second;
-  ops_by_buffer_[buffer].push_back(id);
+  if (valid_buffer) {
+    ops_by_buffer_[buffer].push_back(id);
+  }
   op.mark_submitted(scheduler_.now());
   ++submitted_count_;
   record(EventKind::Submit, id, buffer, 0, "submitted");
@@ -78,7 +78,6 @@ void Engine::release_buffer(BufferId buffer) {
     return;
   }
   rec.state = ResourceState::Released;
-  rec.owner = kInvalidOperationId;
   rec.release_time = scheduler_.now();
   record(EventKind::Release, kInvalidOperationId, buffer, 0, "buffer released");
   auto obit = ops_by_buffer_.find(buffer);

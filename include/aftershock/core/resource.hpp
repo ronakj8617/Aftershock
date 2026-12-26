@@ -27,12 +27,10 @@ constexpr std::string_view to_string(ResourceState state) {
   return "Unknown";
 }
 
-/// A tracked buffer. `owner` is the operation that currently holds a reference
-/// to it, or kInvalidOperationId once released.
+/// A tracked buffer and its lifetime.
 struct BufferRecord {
   BufferId id = kInvalidBufferId;
   ResourceState state = ResourceState::Allocated;
-  OperationId owner = kInvalidOperationId;
   VirtualTime alloc_time = 0;
   VirtualTime release_time = 0;
 };
