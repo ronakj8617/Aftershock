@@ -38,6 +38,8 @@ TEST(PrematureRelease, IsDetected) {
   const RunResult result = run_premature_release(1);
   EXPECT_TRUE(result.failed());
   EXPECT_TRUE(has_violation(result, ViolationKind::PrematureRelease));
+  // The operation still completes afterwards, touching the released buffer.
+  EXPECT_TRUE(has_violation(result, ViolationKind::CompletionAfterRelease));
 }
 
 TEST(LeakAndStall, IsDetected) {

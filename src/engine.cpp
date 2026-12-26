@@ -170,6 +170,13 @@ void Engine::on_completion(OperationId op, CompletionInfo info) {
   }
   ++terminal_count_;
   record(EventKind::Completion, op, o.buffer(), info.result, info.failed ? "failed" : "completed");
+  // A completion touching a buffer that was already released is a
+  // use-after-free risk even when the operation had not yet reached a terminal
+  // state (e.g. a premature release followed by a normal completion).
+  auto bit = buffers_.find(o.buffer());
+  if (bit != buffers_.end() && bit->second.state == ResourceState::Released) {
+    verifier_.completion_after_release(scheduler_.now(), op, o.buffer());
+  }
   schedule_retire(op, scheduler_.now() + config_.retire_latency);
 }
 
